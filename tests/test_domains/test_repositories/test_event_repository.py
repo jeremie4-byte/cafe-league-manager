@@ -23,7 +23,9 @@ from data.repositories.event_repository import (
     event_exists,
     get_past_events,
     get_next_event,
-    search_events_by_name
+    search_events_by_name,
+    count_events_by_type,
+    get_average_capacity
 )
 # count_events_by_type, get_busiest_game_titles, get_average_capacity
 
@@ -887,6 +889,58 @@ class TestEventRepository(unittest.TestCase):
     # count_events_by_type(()
     # ------------------------------------------------------------------
 
+    def save_event_types(self):
+        """Six events: TOURNAMENT_MATCH x3, RANKED_LEAGUE_MATCH x2, OPEN_GAME_NIGHT x1. Returns them in id order."""
+        events = [
+            self.helper_event(event_id=1),  # TOURNAMENT_MATCH by default
+            self.helper_event(event_id=2, event_name="Mario Couple's Night Double Dashing", event_type=EventType.OPEN_GAME_NIGHT, event_date=date(2025, 11, 17)),
+            self.helper_event(event_id=3, event_name="Fall Speedrun", event_type=EventType.RANKED_LEAGUE_MATCH, event_date=date(2027, 1, 22)),
+            self.helper_event(event_id=4, event_name="Cocktail Night", event_type=EventType.TOURNAMENT_MATCH, event_date=date(2027, 1, 15)),
+            self.helper_event(event_id=5, event_name="Winter Ladder Night", event_type=EventType.RANKED_LEAGUE_MATCH, event_date=date(2027, 2, 5)),
+            self.helper_event(event_id=6, event_name="Spring Cup", event_type=EventType.TOURNAMENT_MATCH, event_date=date(2027, 3, 20)),
+        ]
+        self.save_events(*events)
+        return events
+    
+    def test_count_events_by_type(self):
+        self.save_event_types()
+
+        fetched_counts = count_events_by_type()
+
+        self.assertIsNotNone(fetched_counts)
+        self.assertEqual(len(fetched_counts), 3)
+
+        expected_counts = {
+            EventType.TOURNAMENT_MATCH: 3,
+            EventType.RANKED_LEAGUE_MATCH: 2,
+            EventType.OPEN_GAME_NIGHT: 1,
+        }
+        self.assertEqual(fetched_counts, expected_counts)
+
+    def test_count_events_by_type_for_empty_table(self):
+        no_counts= count_events_by_type()
+
+        self.assertEqual(no_counts, {})
+
+    def test_count_events_by_type_with_missing_type(self):
+        self.save_events(
+            self.helper_event(event_id=1),
+            self.helper_event(event_id=2, event_name="Winter Speedrun"),
+            self.helper_event(event_id=3, event_name="Fall Speedrun", event_type=EventType.RANKED_LEAGUE_MATCH),
+        )
+
+        fetched_counts = count_events_by_type()
+
+        expected_counts = {
+            EventType.TOURNAMENT_MATCH: 2,
+            EventType.RANKED_LEAGUE_MATCH: 1,
+        }
+        self.assertEqual(fetched_counts, expected_counts)
+        self.assertNotIn(EventType.OPEN_GAME_NIGHT, fetched_counts)
+
+    # ------------------------------------------------------------------
+    # get_avaerage_capacity()
+    # ------------------------------------------------------------------
 
 # Tommorow start with count_events_by_type()
 if __name__ == "__main__":
