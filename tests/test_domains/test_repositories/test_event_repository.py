@@ -25,10 +25,9 @@ from data.repositories.event_repository import (
     get_next_event,
     search_events_by_name,
     count_events_by_type,
-    get_average_capacity
+    get_average_capacity,
+    get_busiest_game_titles
 )
-# count_events_by_type, get_busiest_game_titles, get_average_capacity
-
 
 class TestEventRepository(unittest.TestCase):
 
@@ -706,21 +705,18 @@ class TestEventRepository(unittest.TestCase):
         self.assertNotIn(event_4.event_name, names)
 
     def test_get_no_parameter_past_events(self):
-        event_1= self.helper_event(event_id=1)
-        event_2= self.helper_event(event_id=2, event_name="Winter Speedrun", event_date=date(2025, 11, 17))
-        event_3= self.helper_event(event_id=3, event_name="Fall Speedrun", event_date=date(2027, 1, 22))
-        event_4= self.helper_event(event_id=4, event_name="Cocktail Night", event_date=date(2027, 1, 15))
-        self.save_events(event_1, event_2, event_3, event_4)
+        # 2000 and 2099 are far enough apart that today's date always falls between them
+        event_1 = self.helper_event(event_id=1, event_date=date(2099, 12, 12))
+        event_2 = self.helper_event(event_id=2, event_name="Winter Speedrun", event_date=date(2000, 11, 17))
+        self.save_events(event_1, event_2)
 
-        fetched_events= get_past_events()
+        fetched_events = get_past_events()
 
         self.assertIsNotNone(fetched_events)
         self.assertEqual(len(fetched_events), 1)
-        names= [event.event_name for event in fetched_events]
+        names = [event.event_name for event in fetched_events]
         self.assertEqual(names, [event_2.event_name])
         self.assertNotIn(event_1.event_name, names)
-        self.assertNotIn(event_3.event_name, names)
-        self.assertNotIn(event_4.event_name, names)
 
     def test_get_same_date_past_events(self):
         event_1= self.helper_event(event_id=1)
@@ -886,7 +882,7 @@ class TestEventRepository(unittest.TestCase):
 
 
     # ------------------------------------------------------------------
-    # count_events_by_type(()
+    # count_events_by_type()
     # ------------------------------------------------------------------
 
     def save_event_types(self):
@@ -939,9 +935,191 @@ class TestEventRepository(unittest.TestCase):
         self.assertNotIn(EventType.OPEN_GAME_NIGHT, fetched_counts)
 
     # ------------------------------------------------------------------
-    # get_avaerage_capacity()
+    # get_average_capacity()
     # ------------------------------------------------------------------
 
-# Tommorow start with count_events_by_type()
+    def test_get_average_capacity_half_case(self):
+        self.save_capacity_events()
+
+        average_capacity= get_average_capacity()
+
+        self.assertIsNotNone(average_capacity)
+        self.assertEqual(average_capacity, 28)
+
+    def test_get_average_capacity_exact_average(self):
+        self.save_capacity_events(top_capacity=6)
+        
+        average_capacity = get_average_capacity()
+
+        self.assertIsNotNone(average_capacity)
+        self.assertEqual(average_capacity, 5)
+
+    def test_get_average_capacity_rounded_down(self):
+        self.save_capacity_events(top_capacity=7)
+
+        average_capacity= get_average_capacity()
+
+        self.assertIsNotNone(average_capacity)
+        self.assertEqual(average_capacity, 5)
+
+    def test_get_average_capacity_rounded_up(self):
+        self.save_capacity_events(top_capacity=9)
+
+        average_capacity= get_average_capacity()
+
+        self.assertIsNotNone(average_capacity)
+        self.assertEqual(average_capacity, 6)
+
+    def test_get_average_capacity_for_single_event(self):
+        event= self.helper_event()
+        save_event_entry(event)
+
+        event_capacity= get_average_capacity()
+
+        self.assertIsNotNone(event_capacity)
+        self.assertEqual(event_capacity, 2)
+
+    def test_get_average_capacity_for_no_events(self):
+        no_capacity= get_average_capacity()
+        self.assertIsNone(no_capacity)
+
+    # ------------------------------------------------------------------
+    # get_busiest_game_titles()
+    # ------------------------------------------------------------------
+
+    def save_game_title_events(self):
+        """Ten events: Mario Kart x4, Smash Bros x3, Zelda x2, Sonic x1. Returns them in id order."""
+        title_counts = {
+            "Mario Kart": 4,
+            "Smash Bros": 3,
+            "Zelda": 2,
+            "Sonic": 1,
+        }
+        events = []
+        event_id = 1
+        for game_title, count in title_counts.items():
+            for number in range(1, count + 1):
+                events.append(
+                    self.helper_event(
+                        event_id=event_id,
+                        event_name=f"{game_title} Night {number}",
+                        game_title=game_title,
+                    )
+                )
+                event_id += 1
+        self.save_events(*events)
+        return events
+
+    def test_get_busiest_game_titles(self):
+        self.save_game_title_events()
+        fetched_game_titles= get_busiest_game_titles(limit=3)
+
+        expected_titles= {
+            "Mario Kart": 4,
+            "Smash Bros": 3,
+            "Zelda": 2,
+        }
+
+        self.assertEqual(list(fetched_game_titles.items()), list(expected_titles.items()))
+        self.assertNotIn("Sonic", fetched_game_titles)
+
+    def test_get_empty_busiest_game_titles(self):
+        fetched_game_titles= get_busiest_game_titles(limit=3)
+
+        self.assertIsNotNone(fetched_game_titles)
+        self.assertEqual(fetched_game_titles, {})
+
+    def test_get_busiest_game_titles_with_no_limit(self):
+        self.save_game_title_events()
+        fetched_game_titles= get_busiest_game_titles()
+
+        expected_titles = {
+            "Mario Kart": 4,
+            "Smash Bros": 3,
+            "Zelda": 2,
+            "Sonic": 1,
+        }
+
+        self.assertEqual(list(fetched_game_titles.items()), list(expected_titles.items()))
+
+    def test_get_busiest_game_titles_limit_set_to_one(self):
+        self.save_game_title_events()
+        fetched_game_titles= get_busiest_game_titles(limit=1)
+
+        expected_titles = {
+            "Mario Kart": 4,
+        }
+
+        self.assertEqual(list(fetched_game_titles.items()), list(expected_titles.items()))
+        self.assertNotIn("Smash Bros", fetched_game_titles)
+        self.assertNotIn("Zelda", fetched_game_titles)
+        self.assertNotIn("Sonic", fetched_game_titles)
+
+    def test_get_busiest_game_titles_limit_out_of_range_raises_ValueError(self):
+        self.save_game_title_events()
+        bad_limits= [0, -1, 51]
+
+        for bad_limit in bad_limits:
+            with self.subTest(limit=bad_limit):
+                with self.assertRaises(ValueError):
+                    get_busiest_game_titles(limit=bad_limit)
+
+    def test_get_busiest_game_titles_limit_wrong_type_raises_TypeError(self):
+        self.save_game_title_events()
+        bad_limits= ["0", 2.5, None]
+
+        for bad_limit in bad_limits:
+            with self.subTest(limit=bad_limit):
+                with self.assertRaises(TypeError):
+                    get_busiest_game_titles(limit=bad_limit)
+
+    def test_get_busiest_game_titles_with_upper_limit(self):
+        self.save_game_title_events()
+        fetched_game_titles= get_busiest_game_titles(limit=50)
+
+        expected_titles = {
+            "Mario Kart": 4,
+            "Smash Bros": 3,
+            "Zelda": 2,
+            "Sonic": 1,
+        }
+
+        self.assertEqual(list(fetched_game_titles.items()), list(expected_titles.items()))
+
+    def test_get_busiest_game_titles_tie_at_limit_uses_alphabetical_order(self):
+        self.save_events(
+            self.helper_event(event_id=1, event_name="Zelda Night 1", game_title="Zelda"),
+            self.helper_event(event_id=2, event_name="Zelda Night 2", game_title="Zelda"),
+            self.helper_event(event_id=3, event_name="Animal Crossing Night 1", game_title="Animal Crossing"),
+            self.helper_event(event_id=4, event_name="Animal Crossing Night 2", game_title="Animal Crossing"),
+            self.helper_event(event_id=5, event_name="Sonic Night 1", game_title="Sonic"),
+        )
+        fetched_game_titles = get_busiest_game_titles(limit=1)
+
+        expected_titles = {
+            "Animal Crossing": 2,
+        }
+
+        self.assertEqual(list(fetched_game_titles.items()), list(expected_titles.items()))
+        self.assertNotIn("Zelda", fetched_game_titles)
+
+    def test_get_busiest_game_titles_in_alphabetical_order_with_no_limit(self):
+        self.save_events(
+            self.helper_event(event_id=1, event_name="Zelda Night 1", game_title="Zelda"),
+            self.helper_event(event_id=2, event_name="Zelda Night 2", game_title="Zelda"),
+            self.helper_event(event_id=3, event_name="Animal Crossing Night 1", game_title="Animal Crossing"),
+            self.helper_event(event_id=4, event_name="Animal Crossing Night 2", game_title="Animal Crossing"),
+            self.helper_event(event_id=5, event_name="Sonic Night 1", game_title="Sonic"),
+        )
+        fetched_game_titles = get_busiest_game_titles()
+
+        expected_titles = {
+            "Animal Crossing": 2,
+            "Zelda": 2,
+            "Sonic": 1
+        }
+
+        self.assertEqual(list(fetched_game_titles.items()), list(expected_titles.items()))
+
 if __name__ == "__main__":
     unittest.main()
