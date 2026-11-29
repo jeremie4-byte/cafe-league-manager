@@ -1,7 +1,7 @@
 from data.db import get_connection
-from datetime import time, date
+from datetime import time, date, datetime
 from domains.match import Match
-from services.validators import validate_schedule_time
+from services.validators import validate_schedule_time, validate_datetime_format
 
 """Function to save match entries to db"""
 def save_match_entry(match_entry: Match):
@@ -225,6 +225,40 @@ def update_match_attributes(match_id: int, event_id: int | None = None, schedule
         print(f"Failed to update match because of error: {e}")
         raise
     
+    finally:
+        db_connection.close()
+
+def update_match_time(match_id: int, schedule_match_time: datetime):
+
+    validate_datetime_format(schedule_match_time)
+
+    db_connection = get_connection()
+    match_cursor = db_connection.cursor()
+
+    try:
+        match_cursor.execute(
+            """
+            UPDATE Cafe_Match
+            SET schedule_match_time = ?
+            WHERE match_id = ?
+            """,
+            (schedule_match_time.isoformat(), match_id)
+        )
+
+        updated_match = match_cursor.rowcount
+
+        if updated_match == 0:
+            raise ValueError(f"No match found with match ID: {match_id}")
+
+        db_connection.commit()
+        print(f"Match with ID {match_id} was succesfully rescheduled!")
+        return updated_match
+
+    except Exception as e:
+        db_connection.rollback()
+        print(f"Failed to update match because of error: {e}")
+        raise
+
     finally:
         db_connection.close()
 
