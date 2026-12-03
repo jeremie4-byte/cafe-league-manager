@@ -184,3 +184,60 @@ class TestMatchRepository(unittest.TestCase):
     # ------------------------------------------------------------------
     # get_all_matches()
     # ------------------------------------------------------------------
+    
+    def test_get_all_matches(self):
+        match_1= self.helper_match()
+        match_2= Match(match_id=2, event_id=2, schedule_match_time=time(12, 45, 00))
+        self.save_matches(match_2, match_1)
+
+        fetched_matches= get_all_matches()
+        self.assertIsNotNone(fetched_matches)
+        self.assertEqual(len(fetched_matches), 2)
+        self.assertEqual(fetched_matches[0].match_id, match_1.match_id)
+        self.assertEqual(fetched_matches[1].match_id, match_2.match_id)
+        self.assertEqual(fetched_matches[0].event_id, match_1.event_id)
+        self.assertEqual(fetched_matches[1].event_id, match_2.event_id)
+
+    def test_get_all_matches_with_empty_table(self):
+        no_matches= get_all_matches()
+        self.assertEqual(no_matches, [])
+
+    # ------------------------------------------------------------------
+    # get_all_matches_by_event_id()
+    # ------------------------------------------------------------------
+
+    def test_get_all_matches_by_event_id(self):
+        match_1 = self.helper_match(match_id=1, event_id=1, schedule_match_time=time(11, 30))
+        match_2 = self.helper_match(match_id=2, event_id=1, schedule_match_time=time(17, 30))
+        match_3 = self.helper_match(match_id=3, event_id=2, schedule_match_time=time(19, 30))
+        self.save_matches(match_3, match_2, match_1)  # saved in the opposite order to the expected result
+
+        fetched_matches = get_all_matches_by_event_id(event_id=1)
+
+        fetched = [(m.match_id, m.event_id, m.schedule_match_time) for m in fetched_matches]
+        expected_matches = [
+            (match_1.match_id, match_1.event_id, match_1.schedule_match_time),
+            (match_2.match_id, match_2.event_id, match_2.schedule_match_time),
+        ]
+        self.assertEqual(fetched, expected_matches)
+
+    def test_get_all_matches_by_event_id_with_event_without_matches(self):
+        match_1 = self.helper_match(match_id=1, event_id=1, schedule_match_time=time(11, 30))
+        match_2 = self.helper_match(match_id=2, event_id=1, schedule_match_time=time(17, 30))
+        match_3 = self.helper_match(match_id=3, event_id=2, schedule_match_time=time(19, 30))
+        self.save_matches(match_3, match_2, match_1)  # saved in the opposite order to the expected result
+
+        no_match = get_all_matches_by_event_id(event_id=3)
+        self.assertEqual(no_match, [])
+
+    def test_get_all_matches_by_event_id_with_unsaved_id(self):
+        match_1 = self.helper_match(match_id=1, event_id=1, schedule_match_time=time(11, 30))
+        match_2 = self.helper_match(match_id=2, event_id=1, schedule_match_time=time(17, 30))
+        match_3 = self.helper_match(match_id=3, event_id=2, schedule_match_time=time(19, 30))
+        self.save_matches(match_1, match_2, match_3)
+        no_matches= get_all_matches_by_event_id(event_id=999)
+        self.assertEqual(no_matches, [])
+
+    def test_get_all_matches_by_event_id_with_empty_table(self):
+        no_matches= get_all_matches_by_event_id(event_id=1)
+        self.assertEqual(no_matches, [])
