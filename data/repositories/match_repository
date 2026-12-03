@@ -22,10 +22,11 @@ def save_match_entry(match_entry: Match):
 
     try:
         match_cursor.execute("""
-        INSERT INTO Cafe_Match (event_id, schedule_match_time)
-        VALUES (?, ?)
+        INSERT INTO Cafe_Match (match_id, event_id, schedule_match_time)
+        VALUES (?, ?, ?)
         """,
         (
+            match_entry.match_id,
             match_entry.event_id,
             match_entry.schedule_match_time.isoformat(),
         )
@@ -137,6 +138,7 @@ def get_all_matches():
             """
             SELECT match_id, event_id, schedule_match_time
             FROM Cafe_Match
+            ORDER BY match_id
             """
         )
 
@@ -228,39 +230,6 @@ def update_match_attributes(match_id: int, event_id: int | None = None, schedule
     finally:
         db_connection.close()
 
-def update_match_time(match_id: int, schedule_match_time: datetime):
-
-    validate_datetime_format(schedule_match_time)
-
-    db_connection = get_connection()
-    match_cursor = db_connection.cursor()
-
-    try:
-        match_cursor.execute(
-            """
-            UPDATE Cafe_Match
-            SET schedule_match_time = ?
-            WHERE match_id = ?
-            """,
-            (schedule_match_time.isoformat(), match_id)
-        )
-
-        updated_match = match_cursor.rowcount
-
-        if updated_match == 0:
-            raise ValueError(f"No match found with match ID: {match_id}")
-
-        db_connection.commit()
-        print(f"Match with ID {match_id} was succesfully rescheduled!")
-        return updated_match
-
-    except Exception as e:
-        db_connection.rollback()
-        print(f"Failed to update match because of error: {e}")
-        raise
-
-    finally:
-        db_connection.close()
 
 def get_all_matches_by_event_id(event_id: int):
 
@@ -277,6 +246,7 @@ def get_all_matches_by_event_id(event_id: int):
             SELECT match_id, event_id, schedule_match_time
             FROM Cafe_Match
             WHERE event_id = ?
+            ORDER BY match_id
             """, 
             (event_id,)
         )
