@@ -20,6 +20,10 @@ class Attendance(Enum):
     CANCELLED = "Cancelled"
     REGISTERED= "Registered"
 
+def validate_result_matches_attendance(match_result: MatchResult, attendance: Attendance):
+    if attendance is not Attendance.ATTENDED and match_result is not MatchResult.NONE:
+        raise ValueError("Player must have attended for a result!")
+
 """Creating match_player SQL table as a class"""
 class MatchPlayer:
     def __init__(self, player_id, match_id, match_result: MatchResult, attendance: Attendance):
@@ -31,8 +35,6 @@ class MatchPlayer:
         if not isinstance(attendance, Attendance):
             raise TypeError("attendance must be a valid Attendance enum instance")
         
-        if attendance in(Attendance.NO_SHOW, Attendance.CANCELLED):
-           match_result = MatchResult.NONE
-        
+        validate_result_matches_attendance(match_result, attendance)      
         self.attendance = attendance
         self.match_result = match_result
