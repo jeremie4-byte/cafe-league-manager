@@ -35,7 +35,7 @@ BEGIN
 END; 
 
 /*
-Event table for all events (type, game_title, capacity and time) within the cafe
+Event table for all events within the cafe
 */
 
 CREATE TABLE [Cafe_Event](
@@ -117,6 +117,7 @@ CREATE TABLE [Cafe_Match_Players] (
         attendance = 'Attended'
         OR attendance = 'No-Show'
         OR attendance = 'Cancelled'
+        OR attendance = 'Registered'
     )
 );
 
