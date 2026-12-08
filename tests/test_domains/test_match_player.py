@@ -108,3 +108,22 @@ class TestMatchPlayer (unittest.TestCase):
     def test_invalid_match_attendance(self):
         with self.assertRaises(TypeError):
             match_player20 = MatchPlayer(18, 18, MatchResult.SEVENTH_PLACE, 'Postponed')
+
+    """Test that a registered player with no result is accepted"""
+    def test_registered_with_no_result_is_accepted(self):
+        match_player21 = MatchPlayer(19, 19, MatchResult.NONE, Attendance.REGISTERED)
+        self.assertEqual(match_player21.attendance, Attendance.REGISTERED)
+        self.assertEqual(match_player21.match_result, MatchResult.NONE)
+
+    """Test that an attended player with no result yet is accepted"""
+    def test_attended_with_no_result_is_accepted(self):
+        match_player22 = MatchPlayer(20, 20, MatchResult.NONE, Attendance.ATTENDED)
+        self.assertEqual(match_player22.attendance, Attendance.ATTENDED)
+        self.assertEqual(match_player22.match_result, MatchResult.NONE)
+
+    """Test that a result without attendance raises a ValueError"""
+    def test_result_without_attendance_raises_value_error(self):
+        for attendance in (Attendance.REGISTERED, Attendance.NO_SHOW, Attendance.CANCELLED):
+            with self.subTest(attendance=attendance):
+                with self.assertRaises(ValueError):
+                    MatchPlayer(21, 21, MatchResult.FIRST_PLACE, attendance)
