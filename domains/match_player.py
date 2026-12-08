@@ -18,6 +18,7 @@ class Attendance(Enum):
     ATTENDED = "Attended"
     NO_SHOW = "No-Show"
     CANCELLED = "Cancelled"
+    REGISTERED= "Registered"
 
 """Creating match_player SQL table as a class"""
 class MatchPlayer:
