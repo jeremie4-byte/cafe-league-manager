@@ -15,7 +15,7 @@ class TestPlayerRepository(unittest.TestCase):
         self.file_descriptor, self.db_path = tempfile.mkstemp() # Close the raw file descriptor immediately so SQLite controls file access
         os.close(self.file_descriptor)
 
-        schema_path = Path(__file__).parent.parent.parent / "data" / "schema.sql"
+        schema_path = Path(__file__).parent.parent.parent.parent / "data" / "schema.sql"
 
         with open(schema_path, "r") as schema_file: 
             schema_content = schema_file.read()
