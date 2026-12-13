@@ -100,8 +100,22 @@ class TestMatchPlayerRepository(unittest.TestCase):
     # save_match_player_entry
     # ------------------------------------------------------------------
 
+    # Once all tests passed, refactor with a helper match_player object. 
+
     def test_save_match_player(self):
         match_player= self.helper_match_player()
+        saved_player_id, saved_match_id = save_match_player_entry(match_player)
+        fetched_match_player = get_match_player_by_id(saved_player_id, saved_match_id)
+        self.assertEqual(match_player.player_id, fetched_match_player.player_id)
+        self.assertEqual(match_player.match_id, fetched_match_player.match_id)
+        self.assertEqual(match_player.match_result, fetched_match_player.match_result)
+        self.assertEqual(match_player.attendance, fetched_match_player.attendance)
+
+    def test_save_match_player_with_no_result_and_registered(self):
+        match_player = self.helper_match_player(
+            match_result= MatchResult.NONE,
+            attendance= Attendance.REGISTERED
+        )
         saved_player_id, saved_match_id = save_match_player_entry(match_player)
         fetched_match_player = get_match_player_by_id(saved_player_id, saved_match_id)
         self.assertEqual(match_player.player_id, fetched_match_player.player_id)
