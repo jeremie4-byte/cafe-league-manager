@@ -112,6 +112,9 @@ class TestMatchPlayerRepository(unittest.TestCase):
         self.assertEqual(fetched_match_player.match_result, entry.match_result)
         self.assertEqual(fetched_match_player.attendance, entry.attendance)
 
+    def save_match_players(self, *match_players):
+        return [save_match_player_entry(match_player) for match_player in match_players]
+
 
     # ------------------------------------------------------------------
     # save_match_player_entry
@@ -218,3 +221,24 @@ class TestMatchPlayerRepository(unittest.TestCase):
         with self.assertRaises(ValueError):
             get_match_player_by_id(swapped_id.match_id, swapped_id.player_id)
         self.validate_unchanged_save(swapped_id)
+
+    def test_get_match_player_returns_the_requested_pair(self):
+        match_player= self.helper_match_player(
+            player_id= 2,
+            match_id= 2,
+            match_result= MatchResult.THIRD_PLACE
+        )
+        same_player= self.helper_match_player(
+            player_id= 2,
+            match_id= 1,
+            match_result= MatchResult.FIRST_PLACE
+        )
+        same_match= self.helper_match_player(
+            player_id= 1,
+            match_id= 2,
+            match_result= MatchResult.SECOND_PLACE
+        )
+        self.save_match_players(match_player, same_player, same_match)
+        self.validate_unchanged_save(match_player)
+        self.validate_unchanged_save(same_player)
+        self.validate_unchanged_save(same_match)
