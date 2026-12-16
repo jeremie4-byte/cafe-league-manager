@@ -115,7 +115,51 @@ class TestMatchPlayerRepository(unittest.TestCase):
     def save_match_players(self, *match_players):
         return [save_match_player_entry(match_player) for match_player in match_players]
 
+    # ------------------------------------------------------------------
+    # _match_result_from_db
+    # ------------------------------------------------------------------
 
+    def test_match_result_from_db_for_every_place(self):
+        cases= [
+            ("1st Place", MatchResult.FIRST_PLACE),
+            ("2nd Place", MatchResult.SECOND_PLACE),
+            ("3rd Place", MatchResult.THIRD_PLACE),
+            ("4th Place", MatchResult.FOURTH_PLACE),
+            ("5th Place", MatchResult.FIFTH_PLACE),
+            ("6th Place", MatchResult.SIXTH_PLACE),
+            ("7th Place", MatchResult.SEVENTH_PLACE),
+            ("8th Place", MatchResult.EIGHT_PLACE),
+            (None, MatchResult.NONE)
+        ]
+        for stored, expected in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(_match_result_from_db(stored), expected)
+
+    def test_invalid_match_result_from_db_returns_validation_error(self):
+        invalid_placement = "9th Place"
+        with self.assertRaises(ValueError):
+            _match_result_from_db(invalid_placement)
+
+    # ------------------------------------------------------------------
+    # _match_result_to_db
+    # ------------------------------------------------------------------
+
+    def test_match_result_to_db_for_every_place(self):
+        cases = [
+            (MatchResult.FIRST_PLACE, "1st Place"),
+            (MatchResult.SECOND_PLACE, "2nd Place"),
+            (MatchResult.THIRD_PLACE, "3rd Place"),
+            (MatchResult.FOURTH_PLACE, "4th Place"),
+            (MatchResult.FIFTH_PLACE, "5th Place"),
+            (MatchResult.SIXTH_PLACE, "6th Place"),
+            (MatchResult.SEVENTH_PLACE, "7th Place"),
+            (MatchResult.EIGHT_PLACE, "8th Place"),
+            (MatchResult.NONE, None)
+        ]
+        for member, expected in cases:
+            with self.subTest(member=member):
+                self.assertEqual(_match_result_to_db(member), expected)
+        
     # ------------------------------------------------------------------
     # save_match_player_entry
     # ------------------------------------------------------------------
