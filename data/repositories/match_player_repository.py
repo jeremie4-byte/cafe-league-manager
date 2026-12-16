@@ -84,4 +84,68 @@ def get_match_player_by_id(player_id: int, match_id: int):
             raise ValueError(f"No match_player entry found with player id: {player_id} and match id: {match_id}")
         
     finally:
-        db_connection.close()   
+        db_connection.close()    
+
+def delete_match_player_by_ids(player_id: int, match_id: int):
+
+    db_connection = get_connection()
+    match_player_cursor = db_connection.cursor()
+
+    try:
+        match_player_cursor.execute(
+            """
+            DELETE FROM Cafe_Match_Players
+            WHERE player_id = ? AND match_id = ?
+            """,
+            (player_id, match_id)
+        )
+
+        row_affected = match_player_cursor.rowcount
+
+        if row_affected == 0:
+            raise ValueError(f"No match player entry found with player id: {player_id} and match id: {match_id}")
+        
+        else:
+            db_connection.commit()
+            print(f"Match player object with player id {player_id} and match id {match_id} deleted succesfully!")
+            return row_affected
+        
+    except Exception as e:
+        db_connection.rollback()
+        print(f"Could not delete because of error: {e}")
+        raise 
+    
+    finally:
+        db_connection.close()
+
+def get_all_match_players():
+
+    db_connection = get_connection()
+    match_player_cursor = db_connection.cursor()
+
+    try:
+        match_player_cursor.execute(
+            """
+            SELECT player_id, match_id, match_result, attendance
+            FROM Cafe_Match_Players
+            ORDER BY player_id, match_id
+            """
+        )
+        
+        match_player_rows = match_player_cursor.fetchall()
+
+        match_player_list= []
+
+        for match_player in match_player_rows:
+            match_player_entry= MatchPlayer(
+                match_player["player_id"],
+                match_player["match_id"],
+                _match_result_from_db(match_player["match_result"]),
+                Attendance(match_player["attendance"])
+            )
+            match_player_list.append(match_player_entry)
+
+        return match_player_list
+    
+    finally:
+        db_connection.close()
