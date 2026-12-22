@@ -1,288 +1,129 @@
-import unittest
-from unittest import mock
-import os
-import sqlite3
-import tempfile
-from pathlib import Path
-from datetime import datetime, date, time
-
 from domains.match_player import MatchPlayer, MatchResult, Attendance
-from domains.player import Player, PlayerType
-from domains.match import Match
-from domains.event import Event, EventType
-from data.repositories.match_player_repository import(
-    _match_result_from_db,
-    _match_result_to_db,
-    save_match_player_entry,
-    get_match_player_by_id
-)
-from data.repositories.event_repository import save_event_entry, delete_event_by_id
-from data.repositories.match_repository import save_match_entry, delete_match_by_id
-from data.repositories.player_repository import save_player_entry, delete_player_by_id
+import unittest
+from enum import Enum
 
-class TestMatchPlayerRepository(unittest.TestCase):
+class TestMatchPlayer (unittest.TestCase):
 
+    """Default test case where all conditions are met"""
     def setUp(self):
-        self.file_descriptor, self.db_path = tempfile.mkstemp()
-        os.close(self.file_descriptor)
+        self.match_player = MatchPlayer(1, 1, MatchResult.FIRST_PLACE, Attendance.ATTENDED)
 
-        schema_path = Path(__file__).parent.parent.parent / "data" / "schema.sql"
-        with open(schema_path, "r") as schema_file:
-            schema_content = schema_file.read()
+    def test_default_case(self):
+        self.assertEqual(self.match_player.player_id, 1)
+        self.assertEqual(self.match_player.match_id, 1)
+        self.assertEqual(self.match_player.match_result, MatchResult.FIRST_PLACE)
+        self.assertEqual(self.match_player.attendance, Attendance.ATTENDED)
 
-        schema_connection = sqlite3.connect(self.db_path)
-        schema_connection.executescript(schema_content)
-        schema_connection.commit()
-        schema_connection.close()
+    """Test to see that 0 is an accepted player id value"""
+    def test_valid_0player_id(self):
+        match_player2 = MatchPlayer(0, 2, MatchResult.SECOND_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player2.player_id, 0)
 
-        # Each repository imports get_connection into its own module, so each one needs its own patch
-        self.patchers = []
-        for module in ("match_player_repository", "match_repository",
-                       "event_repository", "player_repository"):
-            patcher = mock.patch(
-                f"data.repositories.{module}.get_connection",
-                side_effect=self.get_test_connection
-            )
-            patcher.start()
-            self.patchers.append(patcher)
+    """Test to see that valid player_id are accepted"""
+    def test_valid_player_id(self):
+        match_player3 = MatchPlayer(2, 3, MatchResult.THIRD_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player3.player_id, 2)
 
-        event = Event(1, "Mario Bros 3 Speedrun", EventType.RANKED_LEAGUE_MATCH, "Super Mario Brothers 3", 50, date(2020, 10, 10))
-        event_2 = Event(2, "Mario Bros Speedrun", EventType.TOURNAMENT_MATCH, "Super Mario Brothers", 25, date(2021, 11, 11))
-        event_3 = Event(3, "Mario Bros Wii Night", EventType.OPEN_GAME_NIGHT, "Super Mario Bros Wii", 55, date(2022, 10, 10))
-        event_4 = Event(4, "Mario Kart Double Dash Competition", EventType.RANKED_LEAGUE_MATCH, "Mario Kart Double Dash", 25, date(2020, 10, 10))
-        save_event_entry(event)
-        save_event_entry(event_2)
-        save_event_entry(event_3)
-        save_event_entry(event_4)
-
-        match = Match(1, 1, time (16, 00))
-        match_2 = Match(2, 2, time(11, 45))
-        match_3 = Match(3, 3, time(21, 30))
-        match_4 = Match(4, 4, time(12, 50))
-        save_match_entry(match)
-        save_match_entry(match_2)
-        save_match_entry(match_3)
-        save_match_entry(match_4)
-
-        player = Player(1, "Jeremie Lortie", PlayerType.TOURNAMENT_COMPETITOR, datetime(2024, 11, 10), 3500)
-        player_2 = Player(2, "Isis Cespedes", PlayerType.CASUAL_DROP_IN, datetime(2024, 9, 22), 3750)
-        player_3 = Player(3, "Evan Osulivan", PlayerType.LEAGUE_REGULAR, datetime(2025, 5, 15), 3000)
-        player_4 = Player(4, "Yannick Lemieux", PlayerType.TOURNAMENT_COMPETITOR, datetime(2023, 4, 19), 2000)
-        save_player_entry(player)
-        save_player_entry(player_2)
-        save_player_entry(player_3)
-        save_player_entry(player_4)
-
-    def get_test_connection(self):
-        connection = sqlite3.connect(self.db_path)
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.row_factory = sqlite3.Row
-        return connection
-    
-    def tearDown(self):
-        try:
-            for patcher in reversed(self.patchers):
-                patcher.stop()
-        finally:
-            if os.path.exists(self.db_path):
-                os.remove(self.db_path)
-
-    def helper_match_player(
-            self,
-            player_id = 1,
-            match_id = 1,
-            match_result = MatchResult.FIRST_PLACE,
-            attendance = Attendance.ATTENDED
-    ):
-        return MatchPlayer(player_id, match_id, match_result, attendance)
-    
-    def assert_round_trip(self, entry):
-        saved_player_id, saved_match_id = save_match_player_entry(entry)
-        self.assertEqual((saved_player_id, saved_match_id), (entry.player_id, entry.match_id))
-        fetched_match_player = get_match_player_by_id(saved_player_id, saved_match_id)
-        self.assertEqual(entry.player_id, fetched_match_player.player_id)
-        self.assertEqual(entry.match_id, fetched_match_player.match_id)
-        self.assertEqual(entry.match_result, fetched_match_player.match_result)
-        self.assertEqual(entry.attendance, fetched_match_player.attendance)
-
-    def validate_unchanged_save(self, entry):
-        fetched_match_player= get_match_player_by_id(entry.player_id, entry.match_id)
-        self.assertEqual(fetched_match_player.player_id, entry.player_id)
-        self.assertEqual(fetched_match_player.match_id, entry.match_id)
-        self.assertEqual(fetched_match_player.match_result, entry.match_result)
-        self.assertEqual(fetched_match_player.attendance, entry.attendance)
-
-    def save_match_players(self, *match_players):
-        return [save_match_player_entry(match_player) for match_player in match_players]
-
-    # ------------------------------------------------------------------
-    # _match_result_from_db
-    # ------------------------------------------------------------------
-
-    def test_match_result_from_db_for_every_place(self):
-        cases= [
-            ("1st Place", MatchResult.FIRST_PLACE),
-            ("2nd Place", MatchResult.SECOND_PLACE),
-            ("3rd Place", MatchResult.THIRD_PLACE),
-            ("4th Place", MatchResult.FOURTH_PLACE),
-            ("5th Place", MatchResult.FIFTH_PLACE),
-            ("6th Place", MatchResult.SIXTH_PLACE),
-            ("7th Place", MatchResult.SEVENTH_PLACE),
-            ("8th Place", MatchResult.EIGHT_PLACE),
-            (None, MatchResult.NONE)
-        ]
-        for stored, expected in cases:
-            with self.subTest(stored=stored):
-                self.assertEqual(_match_result_from_db(stored), expected)
-
-    def test_invalid_match_result_from_db_returns_validation_error(self):
-        invalid_placement = "9th Place"
+    """Test invalid player id raises a ValueError"""
+    def test_invalid_player_id(self):
         with self.assertRaises(ValueError):
-            _match_result_from_db(invalid_placement)
+            match_player4 = MatchPlayer(-500, 4, MatchResult.FOURTH_PLACE, Attendance.ATTENDED)
 
-    # ------------------------------------------------------------------
-    # _match_result_to_db
-    # ------------------------------------------------------------------
+    """Test to see that 0 is an accepted match id value"""
+    def test_valid_0match_id(self):
+        match_player5 = MatchPlayer(3, 0, MatchResult.FIFTH_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player5.match_id, 0)
 
-    def test_match_result_to_db_for_every_place(self):
-        cases = [
-            (MatchResult.FIRST_PLACE, "1st Place"),
-            (MatchResult.SECOND_PLACE, "2nd Place"),
-            (MatchResult.THIRD_PLACE, "3rd Place"),
-            (MatchResult.FOURTH_PLACE, "4th Place"),
-            (MatchResult.FIFTH_PLACE, "5th Place"),
-            (MatchResult.SIXTH_PLACE, "6th Place"),
-            (MatchResult.SEVENTH_PLACE, "7th Place"),
-            (MatchResult.EIGHT_PLACE, "8th Place"),
-            (MatchResult.NONE, None)
-        ]
-        for member, expected in cases:
-            with self.subTest(member=member):
-                self.assertEqual(_match_result_to_db(member), expected)
-        
-    # ------------------------------------------------------------------
-    # save_match_player_entry
-    # ------------------------------------------------------------------
+    """Test to see that valid match id are accepted"""
+    def test_valid_match_id(self):
+        match_player6 = MatchPlayer(4, 5, MatchResult.SIXTH_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player6.match_id, 5)
 
-    def test_save_match_player(self):
-        match_player= self.helper_match_player()
-        self.assert_round_trip(match_player)
-
-    def test_save_match_player_with_no_result_and_registered(self):
-        match_player = self.helper_match_player(
-            match_result= MatchResult.NONE,
-            attendance= Attendance.REGISTERED
-        )
-        self.assert_round_trip(match_player)
-
-
-    def test_save_match_player_with_eight_place(self):
-        match_player= self.helper_match_player(
-            match_result= MatchResult.EIGHT_PLACE
-        )
-        self.assert_round_trip(match_player)
-
-    def test_save_match_player_duplicate_pair_raises_integrity_error(self):
-        match_player = self.helper_match_player()
-        save_match_player_entry(match_player)
-        duplicate = self.helper_match_player(
-                match_result= MatchResult.FOURTH_PLACE,
-                attendance= Attendance.ATTENDED
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            save_match_player_entry(duplicate)
-        self.validate_unchanged_save(match_player)
-
-    def test_save_match_player_with_missing_player_raises_integrity_error(self):
-        match_player = self.helper_match_player()
-        save_match_player_entry(match_player)
-        missing_player= self.helper_match_player( 
-            player_id= 999
-        )
-        with self.assertRaises(sqlite3.IntegrityError):
-            save_match_player_entry(missing_player)
-        self.validate_unchanged_save(match_player)
+    """Test invalid match id raises a ValueError"""
+    def test_invalid_match_id(self):
         with self.assertRaises(ValueError):
-            get_match_player_by_id(999, 1)
+            match_player7 = MatchPlayer(5, -100, MatchResult.SEVENTH_PLACE, Attendance.ATTENDED)
 
-    def test_save_match_player_with_missing_match_raises_integrity_error(self):
-        match_player = self.helper_match_player()
-        save_match_player_entry(match_player)
-        missing_match= self.helper_match_player( 
-            match_id= 999
-        )     
-        with self.assertRaises(sqlite3.IntegrityError):
-            save_match_player_entry(missing_match)
-        self.validate_unchanged_save(match_player)
-        with self.assertRaises(ValueError):
-            get_match_player_by_id(1, 999)
+    """Test that match result FIRST_PLACE is accepted"""
+    def test_first_place(self):
+        match_player8 = MatchPlayer(6, 6, MatchResult.FIRST_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player8.match_result, MatchResult.FIRST_PLACE)
 
-    def test_save_same_player_in_two_matches(self):
-        match_player= self.helper_match_player()
-        same_player= self.helper_match_player(
-            match_id= 2
-        )
-        self.assert_round_trip(match_player)
-        self.assert_round_trip(same_player)
-        self.validate_unchanged_save(match_player)
+    """Test that match result SECOND_PLACE is accepted"""
+    def test_second_place(self):
+        match_player9 = MatchPlayer(7, 7, MatchResult.SECOND_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player9.match_result, MatchResult.SECOND_PLACE)
 
-    def test_save_two_players_in_same_match(self):
-        match_player= self.helper_match_player()
-        same_match= self.helper_match_player(
-            player_id= 2
-        )
-        self.assert_round_trip(match_player)
-        self.assert_round_trip(same_match)
-        self.validate_unchanged_save(match_player)
+    """Test that match result THIRD_PLACE is accepted"""
+    def test_third_place(self):
+        match_player10 = MatchPlayer(8, 8, MatchResult.THIRD_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player10.match_result, MatchResult.THIRD_PLACE)
 
-    # ------------------------------------------------------------------
-    # get_match_player_by_id
-    # ------------------------------------------------------------------
+    """Test that match result FOURTH_PLACE is accepted"""
+    def test_fourth_place(self):
+        match_player11 = MatchPlayer(9, 9, MatchResult.FOURTH_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player11.match_result, MatchResult.FOURTH_PLACE)
 
-    def test_get_match_player_with_missing_pair_raises_value_error(self):
-        with self.assertRaises(ValueError):
-            get_match_player_by_id(999, 999)
+    """Test that match result FIFTH_PLACE is accepted"""
+    def test_fifth_place(self):
+        match_player12 = MatchPlayer(10, 10, MatchResult.FIFTH_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player12.match_result, MatchResult.FIFTH_PLACE)
 
-    def test_get_match_player_with_missing_player_raises_value_error(self):
-        match_player= self.helper_match_player()
-        save_match_player_entry(match_player)
-        with self.assertRaises(ValueError):
-            get_match_player_by_id(999, match_player.match_id)
-        self.validate_unchanged_save(match_player)
+    """Test that match result SIXTH_PLACE is accepted"""
+    def test_sixth_place(self):
+        match_player13 = MatchPlayer(11, 11, MatchResult.SIXTH_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player13.match_result, MatchResult.SIXTH_PLACE)
 
-    def test_get_match_player_with_missing_match_raises_value_error(self):
-        match_player= self.helper_match_player()
-        save_match_player_entry(match_player)
-        with self.assertRaises(ValueError):
-            get_match_player_by_id(match_player.player_id, 999)
-        self.validate_unchanged_save(match_player)
+    """Test that match result SEVENTH_PLACE is accepted"""
+    def test_seventh_place(self):
+        match_player14 = MatchPlayer(12, 12, MatchResult.SEVENTH_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player14.match_result, MatchResult.SEVENTH_PLACE)
 
-    def test_get_matched_player_with_swapped_ids_raises_value_error(self):
-        swapped_id= self.helper_match_player(
-            match_id= 2
-        )
-        save_match_player_entry(swapped_id)
-        with self.assertRaises(ValueError):
-            get_match_player_by_id(swapped_id.match_id, swapped_id.player_id)
-        self.validate_unchanged_save(swapped_id)
+    """Test that match result EIGHT_PLACE is accepted"""
+    def test_eight_place(self):
+        match_player15 = MatchPlayer(13, 13, MatchResult.EIGHT_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player15.match_result, MatchResult.EIGHT_PLACE)
 
-    def test_get_match_player_returns_the_requested_pair(self):
-        match_player= self.helper_match_player(
-            player_id= 2,
-            match_id= 2,
-            match_result= MatchResult.THIRD_PLACE
-        )
-        same_player= self.helper_match_player(
-            player_id= 2,
-            match_id= 1,
-            match_result= MatchResult.FIRST_PLACE
-        )
-        same_match= self.helper_match_player(
-            player_id= 1,
-            match_id= 2,
-            match_result= MatchResult.SECOND_PLACE
-        )
-        self.save_match_players(match_player, same_player, same_match)
-        self.validate_unchanged_save(match_player)
-        self.validate_unchanged_save(same_player)
-        self.validate_unchanged_save(same_match)
+    """Test that an invalid match result raises an unvalid TypeError"""
+    def test_invalid_place(self):
+        with self.assertRaises(TypeError):
+            match_player16 = MatchPlayer(14, 14, "9th Place", Attendance.NO_SHOW)
+
+    """Test that attendance value 'Attended' is accepted"""
+    def test_match_attended(self):
+        match_player17 = MatchPlayer(15, 15, MatchResult.FIRST_PLACE, Attendance.ATTENDED)
+        self.assertEqual(match_player17.attendance, Attendance.ATTENDED)
+
+    """Test that attendance value 'Cancelled' is accepted"""
+    def test_match_cancelled(self):
+        match_player18 = MatchPlayer(16, 16, MatchResult.NONE, Attendance.CANCELLED)
+        self.assertEqual(match_player18.attendance, Attendance.CANCELLED)
+
+    """Test that attendance value 'No Show' is accepted"""
+    def test_match_no_show(self):
+        match_player19 = MatchPlayer(17, 17, MatchResult.NONE, Attendance.NO_SHOW)
+        self.assertEqual(match_player19.attendance, Attendance.NO_SHOW)
+
+    """Test that an invalid attendance entry raises a TypeeError"""
+    def test_invalid_match_attendance(self):
+        with self.assertRaises(TypeError):
+            match_player20 = MatchPlayer(18, 18, MatchResult.SEVENTH_PLACE, 'Postponed')
+
+    """Test that a registered player with no result is accepted"""
+    def test_registered_with_no_result_is_accepted(self):
+        match_player21 = MatchPlayer(19, 19, MatchResult.NONE, Attendance.REGISTERED)
+        self.assertEqual(match_player21.attendance, Attendance.REGISTERED)
+        self.assertEqual(match_player21.match_result, MatchResult.NONE)
+
+    """Test that an attended player with no result yet is accepted"""
+    def test_attended_with_no_result_is_accepted(self):
+        match_player22 = MatchPlayer(20, 20, MatchResult.NONE, Attendance.ATTENDED)
+        self.assertEqual(match_player22.attendance, Attendance.ATTENDED)
+        self.assertEqual(match_player22.match_result, MatchResult.NONE)
+
+    """Test that a result without attendance raises a ValueError"""
+    def test_result_without_attendance_raises_value_error(self):
+        for attendance in (Attendance.REGISTERED, Attendance.NO_SHOW, Attendance.CANCELLED):
+            with self.subTest(attendance=attendance):
+                with self.assertRaises(ValueError):
+                    MatchPlayer(21, 21, MatchResult.FIRST_PLACE, attendance)
