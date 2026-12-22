@@ -351,3 +351,75 @@ class TestMatchPlayerRepository(unittest.TestCase):
         self.assertEqual(row_deleted, 1)
         with self.assertRaises(ValueError):
             delete_match_player_by_ids(match_player.player_id, match_player.match_id)
+
+    # ------------------------------------------------------------------
+    # get_all_match_players()
+    # ------------------------------------------------------------------
+
+    def test_get_all_match_players(self):
+        match_player = self.helper_match_player()
+        match_player_2 = MatchPlayer(
+            player_id = 2,
+            match_id = 2,
+            match_result = MatchResult.SECOND_PLACE,
+            attendance = Attendance.ATTENDED
+        )
+        match_player_3 = MatchPlayer(
+            player_id = 3,
+            match_id = 3,
+            match_result = MatchResult.FIFTH_PLACE,
+            attendance = Attendance.ATTENDED
+        )
+        self.save_match_players(
+            match_player,
+            match_player_2,
+            match_player_3,
+        )
+        match_player_list = get_all_match_players()
+        self.assertEqual(len(match_player_list), 3)
+
+    def test_get_empty_all_match_players(self):
+        empty_match_players = get_all_match_players()
+        self.assertEqual(len(empty_match_players), 0)
+        self.assertIsNotNone(empty_match_players)
+
+    def test_get_all_match_players_returns_players_in_order(self):
+        match_player_1 = self.helper_match_player(player_id=1, match_id=1)
+        match_player_2 = self.helper_match_player(player_id=1, match_id=2)
+        match_player_3 = self.helper_match_player(player_id=2, match_id=1)
+        self.save_match_players(match_player_3, match_player_2, match_player_1)
+
+        match_player_list = get_all_match_players()
+
+        fetched = [(entry.player_id, entry.match_id) for entry in match_player_list]
+        expected = [
+            (match_player_1.player_id, match_player_1.match_id),
+            (match_player_2.player_id, match_player_2.match_id),
+            (match_player_3.player_id, match_player_3.match_id),
+        ]
+        self.assertEqual(fetched, expected)
+
+    def test_get_all_match_players_returns_every_field(self):
+        registered = self.helper_match_player(
+            player_id=1,
+            match_id=1,
+            match_result=MatchResult.NONE,
+            attendance=Attendance.REGISTERED
+        )
+        placed = self.helper_match_player(
+            player_id=2,
+            match_id=2,
+            match_result=MatchResult.THIRD_PLACE,
+            attendance=Attendance.ATTENDED
+        )
+        self.save_match_players(placed, registered)
+
+        fetched = [
+            (entry.player_id, entry.match_id, entry.match_result, entry.attendance)
+            for entry in get_all_match_players()
+        ]
+        expected = [
+            (registered.player_id, registered.match_id, registered.match_result, registered.attendance),
+            (placed.player_id, placed.match_id, placed.match_result, placed.attendance),
+        ]
+        self.assertEqual(fetched, expected)
